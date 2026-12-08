@@ -8,11 +8,47 @@ from anytree import Node, RenderTree
 from fractions import Fraction
 from ppl import Variable, Constraint_System, C_Polyhedron
 
+def factorization_conjunction(fc1: list(tuple[tuple[str,str], set[str]]),
+        fc2: list(tuple[tuple[str,str], set[str]])) -> list(tuple[tuple[str,str], set[str]]):
+    len1 = len(fc1)
+    len2 = len(fc2)
+    i = 0
+    j = 0
+    factorization = []
+    assert len(fc1) > 0 and len(fc2) > 0, "Matches have non-empty witness factorizations"
+    assert fc1[0][0][0] == fc2[0][0][0], "Factorizations should start at the same time point for conjunction"
+    t = fc1[0][0][0]
+    while i < len1 and j < len2:
+        period1, predicates1 = fc1[i]
+        period2, predicates2 = fc2[j]
+        pend1 = period1[1]
+        pend2 = period2[1]
+        predicates = predicates1 | predicates2
+        if pend1 < pend2:
+            period = (t, pend1)
+            factorization.append((period, predicates))
+            t = pend1
+            i += 1
+        elif pend2 < pend1:
+            period = (t, pend2)
+            factorization.append(period, predicates)
+            t = pend2
+            j += 1
+        else:
+            period = (t, pend2)
+            factorization.append(period, predicates)
+            t = pend2
+            j += 1
+            i += 1
+
+    return factorization
+
 class diagtree(object):
     """Diagnostics tree for TRE"""
-    def __init__(self, time_interval, notation="", children=None):
+    def __init__(self, op_type, time_interval, notation="", children=None):
         if children is None:
             children = []
+        self.op_type = op_type
         self.time_interval = time_interval
         self.notation      = notation
         self.children      = children
@@ -31,6 +67,58 @@ class diagtree(object):
             child_tree_node = child.anytree_node(parent=whole_node)
 
         return whole_node
+
+    # Get factorization from the tree
+    def factorization(self) -> list(tuple[tuple[str,str], list[str]]):
+        if self.op_type == "atomic":
+            # Atomic predicate or proposition
+            assert len(self.children) == 0, "Atomic predicates or propostions do not have children"
+            return [(self.time_interval, set([self.notation]))]
+        elif self.op_type == "concat":
+            # Concatenation
+            assert len(self.children) == 2, "Concatenation has two operands"
+            factorization = []
+            for child in self.children:
+                ch_factorization = child.factorization()
+                factorization.extend(ch_factor)
+            return factorization
+        elif self.op_type == "kplus":
+            # Kleene plus
+            factorization = []
+            for child in self.children:
+                ch_factorization = child.factorization()
+                factorization.extend(ch_factorization)
+            return factorization
+        elif self.op_type == "durarest":
+            # Duration restriction
+            assert len(self.children) == 1, "Duration restriction has one operand"
+            return self.children[0].factorization()
+        elif self.op_type == "or":
+            # Or
+            assert len(self.children) == 1, "We explore only one path in Or"
+            return self.children[0].factorization()
+        elif self.op_type == "and":
+            # And
+            assert len(self.children) == 2, "Intersection has two operands"
+            ch1_factorization = self.children[0].factorization()
+            ch2_factorization = self.children[1].factorization()
+
+            return factorization_conjunction(ch1_factorization, ch2_factorization)
+
+
+    # Get the sufficient signal factors from factorization
+    def implicant(self)-> dict[str, tuple[str,str]]:
+        factorization = self.factorization()
+        implicant = {}
+
+        for period, predicates in factorization:
+            for predicate in predicates:
+                if predicate not in implicant:
+                    implicant[predicate] = [period]
+                else:
+                    implicant[predicate].append(period)
+
+        return implicant
 
 
 class dgzonesetq(object):
@@ -160,7 +248,8 @@ class dgzonesetq(object):
                     child_tree = child.create_tree(czindex, ctinterval)
                     diag_children.append(child_tree)
 
-        return diagtree(time_interval, notation, diag_children)
+        # TODO: Add op type for factorization
+        return diagtree(self.op_type, time_interval, notation, diag_children)
 
     # [TODO]? Can this function be written over the diagtree?
     def infer_parameter_constraints(self, index, time_interval):

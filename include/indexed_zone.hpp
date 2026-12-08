@@ -166,6 +166,10 @@ std::pair<T,T> zone_interior_point(timedrel::zone<T> &z){
     return std::pair<T,T>(-1,-1);
 }
 
+/**
+ * TODO: Rewrite this as division set and witness
+ **/
+
 // Intended to work for only float, double and mpq_class (rationals).
 // Find t2 such that (t1,t2) in z1 and (t2,t3) in z2 and (t1, t3) in zres.
 template <class T>
@@ -321,6 +325,10 @@ T infer_seq_comp_debug(const timedrel::zone<T> &zres, const timedrel::zone<T> &z
     return (lbt2.value+ubt2.value)/2;
 }
 
+/**
+ * TODO: Rewrite this as witness
+ **/
+
 template <class T>
 std::vector<std::pair<std::string,std::string>> infer_mult_seq_comp(const timedrel::zone<T> &res, 
     std::vector<timedrel::zone<T>> &zlist, const std::pair<std::string,std::string> &inival_str){
@@ -381,6 +389,18 @@ std::vector<std::pair<std::string,std::string>> infer_mult_seq_comp(const timedr
     ival_res[0] = std::make_pair(temp_ival.first.get_str(), temp_ival.second.get_str());
     return ival_res;
 }
+
+/**
+ * TODO: Zone witnesses sequential composition
+ **/
+template<class T>
+std::pair<timedrel::zone<T>, timedrel::zone<T>> zone_witnesses_sequential_composition(
+        const timedrel::zone<T> &zres, const timedrel::zone<T> &z1, 
+        const timedrel::zone<T> &z2, timedrel::zone<T> &parent_witness){
+    
+
+}
+
 
 
 } // namespace timedrel

@@ -2,4 +2,4 @@
 rm -rf build/
 rm -rf querytre.egg-info/
 pip install -r requirements.txt
-pip install --force-reinstall --no-cache-dir .
+pip install --no-build-isolation --force-reinstall --no-cache-dir .
