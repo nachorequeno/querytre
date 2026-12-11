@@ -8,6 +8,23 @@ from anytree import Node, RenderTree
 from fractions import Fraction
 from ppl import Variable, Constraint_System, C_Polyhedron
 
+def merge_intervals(intervals):
+    if not intervals:
+        return []
+
+    merged = [intervals[0]]
+
+    for start, end in intervals[1:]:
+        last_begin, last_end = merged[-1]
+
+        if start == last_end:
+            merged[-1] = (last_begin, end)
+        else:
+            merged.append((start, end))
+
+    return merged
+
+
 def factorization_conjunction(fc1: list(tuple[tuple[str,str], set[str]]),
         fc2: list(tuple[tuple[str,str], set[str]])) -> list(tuple[tuple[str,str], set[str]]):
     len1 = len(fc1)
@@ -23,20 +40,22 @@ def factorization_conjunction(fc1: list(tuple[tuple[str,str], set[str]]),
         period2, predicates2 = fc2[j]
         pend1 = period1[1]
         pend2 = period2[1]
+        fpend1 = Fraction(period1[1])
+        fpend2 = Fraction(period2[1])
         predicates = predicates1 | predicates2
-        if pend1 < pend2:
+        if fpend1 < fpend2:
             period = (t, pend1)
             factorization.append((period, predicates))
             t = pend1
             i += 1
-        elif pend2 < pend1:
+        elif fpend2 < fpend1:
             period = (t, pend2)
-            factorization.append(period, predicates)
+            factorization.append((period, predicates))
             t = pend2
             j += 1
         else:
             period = (t, pend2)
-            factorization.append(period, predicates)
+            factorization.append((period, predicates))
             t = pend2
             j += 1
             i += 1
@@ -80,7 +99,7 @@ class diagtree(object):
             factorization = []
             for child in self.children:
                 ch_factorization = child.factorization()
-                factorization.extend(ch_factor)
+                factorization.extend(ch_factorization)
             return factorization
         elif self.op_type == "kplus":
             # Kleene plus
@@ -117,6 +136,9 @@ class diagtree(object):
                     implicant[predicate] = [period]
                 else:
                     implicant[predicate].append(period)
+
+        for phi in implicant:
+            implicant[phi] = merge_intervals(implicant[phi])
 
         return implicant
 
