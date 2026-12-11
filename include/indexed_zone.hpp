@@ -398,6 +398,108 @@ std::pair<timedrel::zone<T>, timedrel::zone<T>> zone_witnesses_sequential_compos
         const timedrel::zone<T> &zres, const timedrel::zone<T> &z1, 
         const timedrel::zone<T> &z2, timedrel::zone<T> &parent_witness){
     
+    assertm(zres.includes(parent_witness), "Witness should be included in the zone");
+
+    auto c1 = z1.get_bmax();
+    auto c2 = z1.get_emax();
+    auto c3 = z1.get_dmax();
+    auto c4 = z1.get_dmin();
+    auto c5 = z1.get_emin();
+    auto c6 = z1.get_bmin();
+
+    auto cp1 = z2.get_bmax();
+    auto cp2 = z2.get_emax();
+    auto cp3 = z2.get_dmax();
+    auto cp4 = z2.get_dmin();
+    auto cp5 = z2.get_emin();
+    auto cp6 = z2.get_bmin();
+
+    auto d1 = parent_witness.get_bmax();
+    auto d2 = parent_witness.get_emax();
+    auto d3 = parent_witness.get_dmax();
+    auto d4 = parent_witness.get_dmin();
+    auto d5 = parent_witness.get_emin();
+    auto d6 = parent_witness.get_bmin();
+
+    /**
+     * z1 witness
+     **/
+
+    auto f1 = timedrel::upper_bound<T>::intersection(
+        c1,
+        d1,
+        timedrel::upper_bound<T>::add(d2,-d4),
+        timedrel::upper_bound<T>::add(cp2,-d4)
+        );
+    auto f2 = timedrel::upper_bound<T>::intersection(
+        c2,
+        cp1,
+        timedrel::upper_bound<T>::add(cp2,-cp4),
+        timedrel::upper_bound<T>::add(d2,-cp4)
+        );
+    auto f3 = timedrel::upper_bound<T>::intersection(
+        c3,
+        timedrel::upper_bound<T>::add(d3,-cp4)
+        );
+    auto f4 = timedrel::lower_bound<T>::intersection(
+        c4,
+        timedrel::lower_bound<T>::add(d4,-cp3)
+        );
+    auto f5 = timedrel::lower_bound<T>::intersection(
+        c5,
+        cp6,
+        timedrel::lower_bound<T>::add(d5,-cp3),
+        timedrel::lower_bound<T>::add(cp5,-cp3)
+        );
+    auto f6 = timedrel::lower_bound<T>::intersection(
+        c6,
+        d6,
+        timedrel::lower_bound<T>::add(d5,-d3),
+        timedrel::lower_bound<T>::add(cp5,-d3)
+        );
+
+    auto z1_witness = timedrel::zone<T>::make(f6,f1,f5,f2,f4,f3);
+
+    /**
+     * z2 witness
+     **/
+
+    auto g1 = timedrel::upper_bound<T>::intersection(
+        c2,
+        cp1,
+        timedrel::upper_bound<T>::add(c3,d1),
+        timedrel::upper_bound<T>::add(c1,c3)
+        );
+    auto g2 = timedrel::upper_bound<T>::intersection(
+        d2,
+        cp2,
+        timedrel::upper_bound<T>::add(c1,d3),
+        timedrel::upper_bound<T>::add(d1,d3)
+        );
+    auto g3 = timedrel::upper_bound<T>::intersection(
+        cp3,
+        timedrel::upper_bound<T>::add(d3,-c4)
+        );
+    auto g4 = timedrel::lower_bound<T>::intersection(
+        cp4,
+        timedrel::lower_bound<T>::add(d4,-c3)
+        );
+    auto g5 = timedrel::lower_bound<T>::intersection(
+        cp5,
+        d5,
+        timedrel::lower_bound<T>::add(c6,d4),
+        timedrel::lower_bound<T>::add(d4,d6)
+        );
+    auto g6 = timedrel::lower_bound<T>::intersection(
+        c5,
+        cp6,
+        timedrel::lower_bound<T>::add(c4,c6),
+        timedrel::lower_bound<T>::add(c4,d6)
+        );
+
+    auto z2_witness = timedrel::zone<T>::make(g6,g1,g5,g2,g4,g3);
+
+    return {z1_witness, z2_witness};
 
 }
 

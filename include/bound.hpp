@@ -106,6 +106,10 @@ struct lower_bound : bound<T>{
                (this->value == other.value and this->sign > other.sign);
     }
 
+    lower_bound_type operator-() const {
+        return lower_bound_type(-this->value, this->sign);
+    }
+
     upper_bound_type complement(){
         return lower_bound_type::complementation(*this);
     }
@@ -125,6 +129,11 @@ struct lower_bound : bound<T>{
             return b1;
         }
        
+    }
+
+    template <typename... args>
+    static lower_bound_type intersection(const lower_bound_type& first, const args&... rest){
+        return intersection(first, intersection(rest...));
     }
 
     static lower_bound_type add (const lower_bound_type& b1, const lower_bound_type& b2){
@@ -175,6 +184,10 @@ struct upper_bound : public bound<T> {
                (this->value == other.value && this->sign < other.sign);
     }
 
+    upper_bound_type operator-() const {
+        return upper_bound_type(-this->value, this->sign);
+    }
+
     lower_bound_type complement(){
         return upper_bound_type::complementation(*this);
     }
@@ -198,6 +211,13 @@ struct upper_bound : public bound<T> {
             return b1;
         }       
     }
+
+    template <typename... args>
+    static upper_bound_type intersection(const upper_bound_type& first, const args&... rest){
+        return intersection(first, intersection(rest...));
+    }
+
+
 
     static upper_bound_type add (const upper_bound_type& b1, const upper_bound_type& b2){
         return upper_bound_type(b1.value + b2.value, b1.sign && b2.sign);    
