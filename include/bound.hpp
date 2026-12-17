@@ -106,10 +106,6 @@ struct lower_bound : bound<T>{
                (this->value == other.value and this->sign > other.sign);
     }
 
-    lower_bound_type operator-() const {
-        return lower_bound_type(-this->value, this->sign);
-    }
-
     upper_bound_type complement(){
         return lower_bound_type::complementation(*this);
     }
@@ -182,10 +178,6 @@ struct upper_bound : public bound<T> {
     bool operator<(const lower_bound_type& other) const {
         return (this->value < other.value) ||
                (this->value == other.value && this->sign < other.sign);
-    }
-
-    upper_bound_type operator-() const {
-        return upper_bound_type(-this->value, this->sign);
     }
 
     lower_bound_type complement(){

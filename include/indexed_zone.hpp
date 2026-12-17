@@ -167,7 +167,7 @@ std::pair<T,T> zone_interior_point(timedrel::zone<T> &z){
 }
 
 /**
- * TODO: Rewrite this as division set and witness
+ * TODO: Rewrite this as division set and witness in zone class
  **/
 
 // Intended to work for only float, double and mpq_class (rationals).
@@ -396,9 +396,9 @@ std::vector<std::pair<std::string,std::string>> infer_mult_seq_comp(const timedr
 template<class T>
 std::pair<timedrel::zone<T>, timedrel::zone<T>> zone_witnesses_sequential_composition(
         const timedrel::zone<T> &zres, const timedrel::zone<T> &z1, 
-        const timedrel::zone<T> &z2, timedrel::zone<T> &parent_witness){
+        const timedrel::zone<T> &z2, const timedrel::zone<T> &parent_witness){
     
-    assertm(zres.includes(parent_witness), "Witness should be included in the zone");
+    assertm(timedrel::zone<T>::includes(zres, parent_witness), "Witness should be included in the zone");
 
     auto c1 = z1.get_bmax();
     auto c2 = z1.get_emax();
@@ -428,34 +428,34 @@ std::pair<timedrel::zone<T>, timedrel::zone<T>> zone_witnesses_sequential_compos
     auto f1 = timedrel::upper_bound<T>::intersection(
         c1,
         d1,
-        timedrel::upper_bound<T>::add(d2,-d4),
-        timedrel::upper_bound<T>::add(cp2,-d4)
+        timedrel::upper_bound<T>::add(d2,d4),
+        timedrel::upper_bound<T>::add(cp2,d4)
         );
     auto f2 = timedrel::upper_bound<T>::intersection(
         c2,
         cp1,
-        timedrel::upper_bound<T>::add(cp2,-cp4),
-        timedrel::upper_bound<T>::add(d2,-cp4)
+        timedrel::upper_bound<T>::add(cp2,cp4),
+        timedrel::upper_bound<T>::add(d2,cp4)
         );
     auto f3 = timedrel::upper_bound<T>::intersection(
         c3,
-        timedrel::upper_bound<T>::add(d3,-cp4)
+        timedrel::upper_bound<T>::add(d3,cp4)
         );
     auto f4 = timedrel::lower_bound<T>::intersection(
         c4,
-        timedrel::lower_bound<T>::add(d4,-cp3)
+        timedrel::lower_bound<T>::add(d4,cp3)
         );
     auto f5 = timedrel::lower_bound<T>::intersection(
         c5,
         cp6,
-        timedrel::lower_bound<T>::add(d5,-cp3),
-        timedrel::lower_bound<T>::add(cp5,-cp3)
+        timedrel::lower_bound<T>::add(d5,cp3),
+        timedrel::lower_bound<T>::add(cp5,cp3)
         );
     auto f6 = timedrel::lower_bound<T>::intersection(
         c6,
         d6,
-        timedrel::lower_bound<T>::add(d5,-d3),
-        timedrel::lower_bound<T>::add(cp5,-d3)
+        timedrel::lower_bound<T>::add(d5,d3),
+        timedrel::lower_bound<T>::add(cp5,d3)
         );
 
     auto z1_witness = timedrel::zone<T>::make(f6,f1,f5,f2,f4,f3);
@@ -478,11 +478,11 @@ std::pair<timedrel::zone<T>, timedrel::zone<T>> zone_witnesses_sequential_compos
         );
     auto g3 = timedrel::upper_bound<T>::intersection(
         cp3,
-        timedrel::upper_bound<T>::add(d3,-c4)
+        timedrel::upper_bound<T>::add(d3,c4)
         );
     auto g4 = timedrel::lower_bound<T>::intersection(
         cp4,
-        timedrel::lower_bound<T>::add(d4,-c3)
+        timedrel::lower_bound<T>::add(d4,c3)
         );
     auto g5 = timedrel::lower_bound<T>::intersection(
         cp5,
