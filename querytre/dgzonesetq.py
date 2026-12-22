@@ -1,4 +1,5 @@
 import timedrel.timedrel_ext_diag as ext
+import timedrel.timedrel_ext_rational as extrat
 import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
@@ -7,6 +8,19 @@ from PIL import Image
 from anytree import Node, RenderTree
 from fractions import Fraction
 from ppl import Variable, Constraint_System, C_Polyhedron
+
+from enum import Enum
+
+class WitnessType(Enum):
+    POINT = 1
+    ZONE = 2
+    POLYTOPE = 3
+
+class TargetType(Enum):
+    POINT = 1
+    ZONE = 2
+    POLYTOPE = 3
+
 
 def merge_intervals(intervals):
     if not intervals:
@@ -64,20 +78,25 @@ def factorization_conjunction(fc1: list(tuple[tuple[str,str], set[str]]),
 
 class diagtree(object):
     """Diagnostics tree for TRE"""
-    def __init__(self, op_type, time_interval, notation="", children=None):
+    def __init__(self, op_type, witness, notation="", children=None, witness_level=WitnessType.POINT):
         if children is None:
             children = []
         self.op_type = op_type
-        self.time_interval = time_interval
+        self.witness = witness
         self.notation      = notation
         self.children      = children
+        self.witness_level = witness_level
     def print(self):
-        print(self.notation, self.time_interval)
+        print(self.notation, self.witness)
         for child in self.children:
             child.print()
     def anytree_node(self, parent=None):
         notation = self.notation
-        whole_node_label = notation + " <--> [" + self.time_interval[0] + "," + self.time_interval[1] + "]"
+        if self.witness_level == WitnessType.POINT: 
+            whole_node_label = notation + " <--> [" + self.witness[0] + "," + self.witness[1] + "]"
+        elif self.witness_level == WitnessType.ZONE:
+            whole_node_label = notation + "<--> " + str(self.witness);
+
         if parent is None:
             whole_node = Node(whole_node_label)
         else:
@@ -92,7 +111,7 @@ class diagtree(object):
         if self.op_type == "atomic":
             # Atomic predicate or proposition
             assert len(self.children) == 0, "Atomic predicates or propostions do not have children"
-            return [(self.time_interval, set([self.notation]))]
+            return [(self.witness, set([self.notation]))]
         elif self.op_type == "concat":
             # Concatenation
             assert len(self.children) == 2, "Concatenation has two operands"
@@ -226,52 +245,78 @@ class dgzonesetq(object):
         """Infer concatenation for a dgzone_set."""
         return ext.dgzone_set.infer_concatenation(self.container, index, dg1.container, dg2.container, time_interval)
 
+    def infer_concatenation_zone(self, index, dg1, dg2, target_zone):
+        return ext.dgzone_set.infer_concatenation_zone(self.container, index, dg1.container, dg2.container, target_zone)
+
     def infer_kleene_plus(self, index, dg1, time_interval):
         """Infer Kleene plus for a dgzone_set."""
         return ext.dgzone_set.infer_kleene_plus(self.container, index, dg1.container, time_interval)
 
+    def infer_kleene_plus_zone(self, index, dg1, target_zone):
+        """Infer Kleene plus for a dgzone_set."""
+        return ext.dgzone_set.infer_kleene_plus_zone(self.container, index, dg1.container, target_zone)
+
     def child_zone_indices(self, index):
         return self.container.child_zone_indices(index)
 
-    def infer(self, index, time_interval):
+    def infer(self, index, target, target_type=TargetType.POINT, witness_level = WitnessType.POINT):
+        if target_type == TargetType.POINT and witness_level == WitnessType.ZONE:
+            begin = target[0]
+            end = target[1]
+            duration = Fraction(end) - Fraction(begin)
+            duration = str(duration)
+            target_zone = extrat.make_rational_zone(
+                [begin, end, begin, end, duration, duration],
+                [True, True, True, True, True, True])
+            target = target_zone
+
         if self.op_type == "and":
-            return [time_interval, time_interval]
+            return [target, target]
         elif self.op_type == "or":
-            return [time_interval, time_interval]
+            return [target, target]
         elif self.op_type == "concat":
             assert len(self.children) == 2
             child1 = self.children[0]
             child2 = self.children[1]
-            return self.infer_concatenation(index, child1, child2, time_interval)
+            if witness_level == WitnessType.ZONE:
+                return list(self.infer_concatenation_zone(index, child1, child2, target))
+            else:
+                return self.infer_concatenation(index, child1, child2, target)
         elif self.op_type == "kplus":
             assert len(self.children) == 1
             child = self.children[0]
-            return self.infer_kleene_plus(index, child, time_interval)
+            if witness_level == WitnessType.ZONE:
+                return self.infer_kleene_plus_zone(index, child, target)
+            else:
+                return self.infer_kleene_plus(index, child, target)
         elif self.op_type == "durarest":
-            return [time_interval]
+            return [target]
         elif self.op_type == "atomic":
             return []
 
-    def create_tree(self, index, time_interval):
+    def create_tree(self, index, target, target_type=TargetType.POINT, witness_level=WitnessType.POINT):
         notation = self.notation
         diag_children = []
 
-        child_tintervals = self.infer(index, time_interval)
+        child_targets = self.infer(index, target, target_type=target_type, witness_level=witness_level)
         child_zindices = self.child_zone_indices(index)
-        assert len(child_tintervals) == len(child_zindices)
+        assert len(child_targets) == len(child_zindices)
+
+        if witness_level == WitnessType.ZONE:
+            target_type = TargetType.ZONE
 
         if self.op_type == "kplus":
-            for czindex, ctinterval in zip(child_zindices, child_tintervals):
-                child_tree = self.children[0].create_tree(czindex, ctinterval)
+            for czindex, ctarget in zip(child_zindices, child_targets):
+                child_tree = self.children[0].create_tree(czindex, ctarget, target_type=target_type, witness_level=witness_level)
                 diag_children.append(child_tree)
         else:
-            for czindex, ctinterval, child in zip(child_zindices, child_tintervals, self.children):
+            for czindex, ctarget, child in zip(child_zindices, child_targets, self.children):
                 if czindex >= 0:
-                    child_tree = child.create_tree(czindex, ctinterval)
+                    child_tree = child.create_tree(czindex, ctarget, target_type=target_type, witness_level=witness_level)
                     diag_children.append(child_tree)
 
         # TODO: Add op type for factorization
-        return diagtree(self.op_type, time_interval, notation, diag_children)
+        return diagtree(self.op_type, target, notation, diag_children, witness_level=witness_level)
 
     # [TODO]? Can this function be written over the diagtree?
     def infer_parameter_constraints(self, index, time_interval):

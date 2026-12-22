@@ -10,6 +10,11 @@
 #ifndef TIMEDREL_ZONE_HPP
 #define TIMEDREL_ZONE_HPP
 
+/**
+ * BUG: Didn't canonicalize() rationals converted from strings
+ * TODO: Use pybind11 to type cast from Fraction instead
+ **/
+
 namespace timedrel {
 
 template <class T>
@@ -176,6 +181,12 @@ public:
                bound_type::is_valid_interval(emin, emax) and
                bound_type::is_valid_interval(dmin, dmax);
 
+    }
+
+    std::string toString() const {
+        std::ostringstream ss;
+        ss << (*this);
+        return ss.str();
     }
 
     inline lower_bound_type get_bmin() const {return bmin;}
@@ -466,6 +477,23 @@ public:
     }    
 
 };
+
+/**
+ * TODO: Use custom type cast in pybind11 everywhere rational are handled as strings
+ * To support rational numbers
+ **/
+zone<mpq_class> make_rational_zone_from_strings(const std::array<std::string, 6>& values,
+        const std::array<bool, 6>& signs){
+    std::array<mpq_class, 6> result;
+
+    std::transform(values.begin(), values.end(), result.begin(), [](const std::string& s) {
+        mpq_class q(s);
+        q.canonicalize();
+        return q;
+    });
+
+    return zone<mpq_class>::make(result, signs);
+}
 
 template <typename T>
 inline std::string toString(const zone<T>& z) {

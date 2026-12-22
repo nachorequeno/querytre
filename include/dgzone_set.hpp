@@ -218,6 +218,26 @@ public:
         return split_time_intervals;
     }
 
+    static std::pair<timedrel::zone<T>, timedrel::zone<T>> infer_concatenation_zone(dgzone_set<T> &dgres, int index, 
+                dgzone_set<T> &dg1, dgzone_set<T> &dg2,
+                const timedrel::zone<T> &target){
+        auto zres_ptr = dgres.get_indexed_zone_ptr_at_index(index);
+        auto zres = zres_ptr->get_myzone();
+        auto chids = zres_ptr->get_chids();
+        assertm((chids.size() == 2), "Concatenation needs to have exactly two children zones");
+        int chid1 = chids[0];
+        int chid2 = chids[1];
+
+        auto z1_ptr = dg1.get_indexed_zone_ptr_at_index(chid1);
+        auto z1 = z1_ptr->get_myzone();
+
+        auto z2_ptr = dg2.get_indexed_zone_ptr_at_index(chid2);
+        auto z2 = z2_ptr->get_myzone();
+
+        return zone_witnesses_sequential_composition(zres, z1, z2, target);
+    }
+
+
     static std::vector<std::pair<std::string,std::string>> infer_kleene_plus(
             dgzone_set<T> &dgres, int index, dgzone_set<T> &dg1,
             const std::pair<std::string,std::string> &time_interval){
@@ -233,6 +253,23 @@ public:
         }
 
         return infer_mult_seq_comp(zres, ch_zone_list, time_interval);
+    }
+
+    static std::vector<timedrel::zone<T>> infer_kleene_plus_zone(
+            dgzone_set<T> &dgres, int index, dgzone_set<T> &dg1,
+            const timedrel::zone<T> &target_zone){
+        auto zres_ptr = dgres.get_indexed_zone_ptr_at_index(index);
+        auto zres = zres_ptr->get_myzone();
+        auto chids = zres_ptr->get_chids();
+
+        std::vector<timedrel::zone<T>> ch_zone_list;
+        for(int i = 0; i < chids.size(); i++){
+            auto z1_ptr = dg1.get_indexed_zone_ptr_at_index(chids[i]);
+            auto z1 = z1_ptr->get_myzone();
+            ch_zone_list.push_back(z1);
+        }
+
+        return zone_witnesses_mult_sequential_composition(zres, ch_zone_list, target_zone);
     }
 
     std::vector<int> child_zone_indices(int index){

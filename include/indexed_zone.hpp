@@ -391,6 +391,67 @@ std::vector<std::pair<std::string,std::string>> infer_mult_seq_comp(const timedr
 }
 
 /**
+ * TODO: Zone witness multiple sequential compositions
+ **/
+
+template <class T>
+std::vector<timedrel::zone<T>> zone_witnesses_mult_sequential_composition(const timedrel::zone<T> &res, 
+    std::vector<timedrel::zone<T>> &zlist, const timedrel::zone<T> &parent_witness){
+    assertm((std::is_same<float, T>::value or
+            std::is_same<double, T>::value or 
+            std::is_same<mpq_class, T>::value)
+            , "Type not supported (only float, double and rationals supported).");
+
+    assertm(timedrel::zone<T>::includes(zres, parent_witness), "Witness should be included in the zone");
+
+    std::vector<timedrel::zone<T>> zone_list_res(zlist.size(),
+        timedrel::zone<T>::universal());
+
+    // Initialize accumulation vector
+    auto tz = timedrel::zone<T>::make({0,0,0,0,0});
+    std::vector<timedrel::zone<T>> seq_comp_acc(zlist.size(),tz);
+
+    if(zlist.size()==0){
+        return zone_list_res;
+    }
+
+    // Populate accumulation vector
+    auto temp_acc = zlist[0];
+    for(int i = 0; i < zlist.size(); i++){
+        if(i == 0){
+            seq_comp_acc[i] = temp_acc;
+        }else{
+            temp_acc = timedrel::zone<T>::concatenation(temp_acc, zlist[i]);
+            seq_comp_acc[i] = temp_acc;
+        }
+    }
+
+    // Check if the zones indeed lead to the result.
+    // TODO: This might be violated due to floating point imprecision.
+    if(std::is_same<mpq_class, T>::value){
+        assertm(res == seq_comp_acc.back(),
+            "Sequential composition of zones doesn't produce the result!");    
+    }
+    
+
+    int j = zlist.size()-1;
+    auto temp_witness = parent_witness;
+    while(j >= 1){
+        auto tzres = seq_comp_acc[j]; 
+        auto tz1 = seq_comp_acc[j-1];
+        auto tz2  = zlist[j];
+        auto witness_pair = zone_witnesses_sequential_composition(tzres, tz1, tz2, temp_witness);
+        zone_list_res[j] = witness_pair.second;
+        temp_witness = witness_pair.first;
+
+        j--;
+    }
+    zone_list_res[0] = temp_witness;
+    return zone_list_res;
+}
+
+
+/**
  * TODO: Zone witnesses sequential composition
  **/
 template<class T>

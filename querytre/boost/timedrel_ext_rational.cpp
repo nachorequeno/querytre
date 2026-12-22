@@ -54,6 +54,10 @@ PYBIND11_MODULE(timedrel_ext_rational, m) {
             const lower_bound_type&, const upper_bound_type&,
             const lower_bound_type&, const upper_bound_type&)>
         ("make", &zone_type::make)
+        .def("__str__", &zone_type::toString)
+        .def("__repr__", [](const zone_type &self) {
+            return "Z("+self.toString()+")";
+        })
     ;
 
     py::class_<zone_set_type>(m, "zone_set")
@@ -76,6 +80,7 @@ PYBIND11_MODULE(timedrel_ext_rational, m) {
         .def("__str__", &zone_set_type::toString)
     ;
 
+    m.def("make_rational_zone", &make_rational_zone_from_strings);
     m.def("filter", &zone_set_type::filter);
     m.def("includes", &zone_set_type::includes);
     m.def<std::pair<double,double> (*)(const zone_set_type&, double, double, double, double)>("time_robustness_translation", &time_robustness_translation);
