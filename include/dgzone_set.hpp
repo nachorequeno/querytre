@@ -190,7 +190,8 @@ public:
     
     static std::vector<std::pair<std::string,std::string>> infer_concatenation(dgzone_set<T> &dgres, int index, 
                 dgzone_set<T> &dg1, dgzone_set<T> &dg2,
-                const std::pair<std::string, std::string> &time_interval_str){
+                const std::pair<std::string, std::string> &time_interval_str,
+                bool random=false){
         auto zres_ptr = dgres.get_indexed_zone_ptr_at_index(index);
         auto zres = zres_ptr->get_myzone();
         auto chids = zres_ptr->get_chids();
@@ -208,7 +209,7 @@ public:
         mpq_class duration_ubound(time_interval_str.second);
 
         auto time_interval = std::make_pair(duration_lbound, duration_ubound);
-        T interim_time_point =  timedrel::infer_seq_comp(zres, z1, z2, time_interval);
+        T interim_time_point =  timedrel::infer_seq_comp(zres, z1, z2, time_interval, random);
         std::string str_interim_time_point = interim_time_point.get_str();
 
         std::vector<std::pair<std::string,std::string>> split_time_intervals;
@@ -240,7 +241,8 @@ public:
 
     static std::vector<std::pair<std::string,std::string>> infer_kleene_plus(
             dgzone_set<T> &dgres, int index, dgzone_set<T> &dg1,
-            const std::pair<std::string,std::string> &time_interval){
+            const std::pair<std::string,std::string> &time_interval,
+            bool random=false){
         auto zres_ptr = dgres.get_indexed_zone_ptr_at_index(index);
         auto zres = zres_ptr->get_myzone();
         auto chids = zres_ptr->get_chids();
@@ -252,7 +254,7 @@ public:
             ch_zone_list.push_back(z1);
         }
 
-        return infer_mult_seq_comp(zres, ch_zone_list, time_interval);
+        return infer_mult_seq_comp(zres, ch_zone_list, time_interval, random);
     }
 
     static std::vector<timedrel::zone<T>> infer_kleene_plus_zone(

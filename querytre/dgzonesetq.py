@@ -86,14 +86,22 @@ class diagtree(object):
         self.notation      = notation
         self.children      = children
         self.witness_level = witness_level
-    def print(self):
-        print(self.notation, self.witness)
+    def print(self, decimal=False, places=3):
+        if decimal and self.witness_level == WitnessType.POINT:
+            print(self.notation, [round(float(Fraction(point)), places) for point in self.witness])
+        else:
+            print(self.notation, self.witness)
         for child in self.children:
-            child.print()
-    def anytree_node(self, parent=None):
+            child.print(decimal=decimal)
+    def anytree_node(self, parent=None, decimal=False, places=3):
         notation = self.notation
-        if self.witness_level == WitnessType.POINT: 
-            whole_node_label = notation + " <--> [" + self.witness[0] + "," + self.witness[1] + "]"
+        if self.witness_level == WitnessType.POINT:
+            begin = self.witness[0]
+            end   = self.witness[1]
+            if decimal:
+                begin = round(float(Fraction(self.witness[0])), places)
+                end   = round(float(Fraction(self.witness[1])), places)
+            whole_node_label = notation + " <--> [" + str(begin) + "," + str(end) + "]"
         elif self.witness_level == WitnessType.ZONE:
             whole_node_label = notation + "<--> " + str(self.witness);
 
@@ -102,51 +110,54 @@ class diagtree(object):
         else:
             whole_node = Node(whole_node_label, parent=parent)
         for child in self.children:
-            child_tree_node = child.anytree_node(parent=whole_node)
+            child_tree_node = child.anytree_node(parent=whole_node, decimal=decimal, places=places)
 
         return whole_node
 
     # Get factorization from the tree
-    def factorization(self) -> list(tuple[tuple[str,str], list[str]]):
+    def factorization(self, decimal=False, places=3) -> list(tuple[tuple[str,str], list[str]]):
         if self.op_type == "atomic":
             # Atomic predicate or proposition
             assert len(self.children) == 0, "Atomic predicates or propostions do not have children"
-            return [(self.witness, set([self.notation]))]
+            witness = self.witness
+            if decimal:
+                witness = tuple(round(float(Fraction(point)), places) for point in witness)
+            return [(witness, set([self.notation]))]
         elif self.op_type == "concat":
             # Concatenation
             assert len(self.children) == 2, "Concatenation has two operands"
             factorization = []
             for child in self.children:
-                ch_factorization = child.factorization()
+                ch_factorization = child.factorization(decimal=decimal)
                 factorization.extend(ch_factorization)
             return factorization
         elif self.op_type == "kplus":
             # Kleene plus
             factorization = []
             for child in self.children:
-                ch_factorization = child.factorization()
+                ch_factorization = child.factorization(decimal=decimal)
                 factorization.extend(ch_factorization)
             return factorization
         elif self.op_type == "durarest":
             # Duration restriction
             assert len(self.children) == 1, "Duration restriction has one operand"
-            return self.children[0].factorization()
+            return self.children[0].factorization(decimal=decimal)
         elif self.op_type == "or":
             # Or
             assert len(self.children) == 1, "We explore only one path in Or"
-            return self.children[0].factorization()
+            return self.children[0].factorization(decimal=decimal)
         elif self.op_type == "and":
             # And
             assert len(self.children) == 2, "Intersection has two operands"
-            ch1_factorization = self.children[0].factorization()
-            ch2_factorization = self.children[1].factorization()
+            ch1_factorization = self.children[0].factorization(decimal=decimal)
+            ch2_factorization = self.children[1].factorization(decimal=decimal)
 
             return factorization_conjunction(ch1_factorization, ch2_factorization)
 
 
     # Get the sufficient signal factors from factorization
-    def implicant(self)-> dict[str, tuple[str,str]]:
-        factorization = self.factorization()
+    def implicant(self, decimal=False, places=3)-> dict[str, tuple[str,str]]:
+        factorization = self.factorization(decimal=decimal, places=places)
         implicant = {}
 
         for period, predicates in factorization:
@@ -241,16 +252,16 @@ class dgzonesetq(object):
         dr_container = ext.dgzone_set.duration_restriction(self.container, dmin, dmax)
         return dgzonesetq(dr_container, children=[self], op_type="durarest", timing_parameters=timing_parameters)
 
-    def infer_concatenation(self, index, dg1, dg2, time_interval):
+    def infer_concatenation(self, index, dg1, dg2, time_interval, random=False):
         """Infer concatenation for a dgzone_set."""
-        return ext.dgzone_set.infer_concatenation(self.container, index, dg1.container, dg2.container, time_interval)
+        return ext.dgzone_set.infer_concatenation(self.container, index, dg1.container, dg2.container, time_interval, random)
 
     def infer_concatenation_zone(self, index, dg1, dg2, target_zone):
         return ext.dgzone_set.infer_concatenation_zone(self.container, index, dg1.container, dg2.container, target_zone)
 
-    def infer_kleene_plus(self, index, dg1, time_interval):
+    def infer_kleene_plus(self, index, dg1, time_interval, random=False):
         """Infer Kleene plus for a dgzone_set."""
-        return ext.dgzone_set.infer_kleene_plus(self.container, index, dg1.container, time_interval)
+        return ext.dgzone_set.infer_kleene_plus(self.container, index, dg1.container, time_interval, random)
 
     def infer_kleene_plus_zone(self, index, dg1, target_zone):
         """Infer Kleene plus for a dgzone_set."""
@@ -259,7 +270,7 @@ class dgzonesetq(object):
     def child_zone_indices(self, index):
         return self.container.child_zone_indices(index)
 
-    def infer(self, index, target, target_type=TargetType.POINT, witness_level = WitnessType.POINT):
+    def infer(self, index, target, random=False, target_type=TargetType.POINT, witness_level = WitnessType.POINT):
         if target_type == TargetType.POINT and witness_level == WitnessType.ZONE:
             begin = target[0]
             end = target[1]
@@ -281,24 +292,24 @@ class dgzonesetq(object):
             if witness_level == WitnessType.ZONE:
                 return list(self.infer_concatenation_zone(index, child1, child2, target))
             else:
-                return self.infer_concatenation(index, child1, child2, target)
+                return self.infer_concatenation(index, child1, child2, target, random=random)
         elif self.op_type == "kplus":
             assert len(self.children) == 1
             child = self.children[0]
             if witness_level == WitnessType.ZONE:
                 return self.infer_kleene_plus_zone(index, child, target)
             else:
-                return self.infer_kleene_plus(index, child, target)
+                return self.infer_kleene_plus(index, child, target, random=random)
         elif self.op_type == "durarest":
             return [target]
         elif self.op_type == "atomic":
             return []
 
-    def create_tree(self, index, target, target_type=TargetType.POINT, witness_level=WitnessType.POINT):
+    def create_tree(self, index, target, random=False, target_type=TargetType.POINT, witness_level=WitnessType.POINT):
         notation = self.notation
         diag_children = []
 
-        child_targets = self.infer(index, target, target_type=target_type, witness_level=witness_level)
+        child_targets = self.infer(index, target, random=random, target_type=target_type, witness_level=witness_level)
         child_zindices = self.child_zone_indices(index)
         assert len(child_targets) == len(child_zindices)
 
@@ -307,12 +318,12 @@ class dgzonesetq(object):
 
         if self.op_type == "kplus":
             for czindex, ctarget in zip(child_zindices, child_targets):
-                child_tree = self.children[0].create_tree(czindex, ctarget, target_type=target_type, witness_level=witness_level)
+                child_tree = self.children[0].create_tree(czindex, ctarget, random=random, target_type=target_type, witness_level=witness_level)
                 diag_children.append(child_tree)
         else:
             for czindex, ctarget, child in zip(child_zindices, child_targets, self.children):
                 if czindex >= 0:
-                    child_tree = child.create_tree(czindex, ctarget, target_type=target_type, witness_level=witness_level)
+                    child_tree = child.create_tree(czindex, ctarget, random=random, target_type=target_type, witness_level=witness_level)
                     diag_children.append(child_tree)
 
         # TODO: Add op type for factorization

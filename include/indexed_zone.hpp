@@ -6,9 +6,14 @@
 #include <cassert>
 #include <bits/stdc++.h>
 #include <utility>
+#include <cmath>
+#include <random>
+
 #include "gen_zone.hpp"
 #include "utils.hpp"
 #include "zone.hpp"
+
+
 
 // Use (void) to silence unused warnings.
 #define assertm(exp, msg) assert(((void)msg, exp))
@@ -174,7 +179,7 @@ std::pair<T,T> zone_interior_point(timedrel::zone<T> &z){
 // Find t2 such that (t1,t2) in z1 and (t2,t3) in z2 and (t1, t3) in zres.
 template <class T>
 T infer_seq_comp(const timedrel::zone<T> &zres, const timedrel::zone<T> &z1, const timedrel::zone<T> &z2, 
-    const std::pair<T,T> &inival){
+    const std::pair<T,T> &inival, bool random=false){
     assertm((std::is_same<float, T>::value or
             std::is_same<double, T>::value or 
             std::is_same<mpq_class, T>::value)
@@ -226,8 +231,44 @@ T infer_seq_comp(const timedrel::zone<T> &zres, const timedrel::zone<T> &z1, con
 
     auto lbt2  = timedrel::lower_bound<T>::intersection(lba, lbb);
 
-    // Return the mean of lower and upper bounds
-    return (lbt2.value+ubt2.value)/2;
+    if(random == false){
+        // Return the mean of lower and upper bounds
+        return (lbt2.value+ubt2.value)/2;    
+    }
+
+        /**
+     * TODO: Support also int?
+     * Does there always exist an int cut point?
+     **/
+    std::random_device rd;  // Will be used to obtain a seed for the random number engine
+    std::mt19937 gen(rd()); // Standard mersenne_twister_engine seeded with rd()
+    double rand_cut_point = -1;
+
+    if(lbt2.value == ubt2.value){
+        return lbt2.value;
+    }else if(lbt2.sign == false and ubt2.sign == true){
+        // Get (] sampling from [) sampling
+        std::uniform_real_distribution<double> dis(-lbt2.value.get_d(), -ubt2.value.get_d());
+        rand_cut_point = dis(gen);
+        rand_cut_point = -rand_cut_point;
+    }else if(lbt2.sign == false and ubt2.sign == false){
+        // Sample from ()
+        double lower = std::nextafter(lbt2.value.get_d(), ubt2.value.get_d());
+        std::uniform_real_distribution<double> dis(lbt2.value.get_d(), ubt2.value.get_d());
+        rand_cut_point = dis(gen);
+    }else{
+        // Sample from [) for both [] and [)
+        std::uniform_real_distribution<double> dis(lbt2.value.get_d(), ubt2.value.get_d());
+        rand_cut_point = dis(gen);
+    }
+
+    if(std::is_same<mpq_class, T>::value){
+        return mpq_class(rand_cut_point);
+    }else if(std::is_same<double, T>::value){
+        return rand_cut_point;
+    }else{
+        return int(rand_cut_point);
+    }
 }
 
 
@@ -331,7 +372,8 @@ T infer_seq_comp_debug(const timedrel::zone<T> &zres, const timedrel::zone<T> &z
 
 template <class T>
 std::vector<std::pair<std::string,std::string>> infer_mult_seq_comp(const timedrel::zone<T> &res, 
-    std::vector<timedrel::zone<T>> &zlist, const std::pair<std::string,std::string> &inival_str){
+    std::vector<timedrel::zone<T>> &zlist, const std::pair<std::string,std::string> &inival_str,
+    bool random=false){
     assertm((std::is_same<float, T>::value or
             std::is_same<double, T>::value or 
             std::is_same<mpq_class, T>::value)
@@ -380,7 +422,7 @@ std::vector<std::pair<std::string,std::string>> infer_mult_seq_comp(const timedr
         timedrel::zone<T> tzres = seq_comp_acc[j]; 
         timedrel::zone<T> tz1 = seq_comp_acc[j-1];
         timedrel::zone<T> tz2  = zlist[j];
-        T tmid = infer_seq_comp(tzres, tz1, tz2, temp_ival);
+        T tmid = infer_seq_comp(tzres, tz1, tz2, temp_ival, random);
         ival_res[j] = std::make_pair(tmid.get_str(), temp_ival.second.get_str());
         temp_ival.second = tmid;
 

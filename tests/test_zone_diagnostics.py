@@ -75,5 +75,7 @@ print(zst6)
 print("===============================================")
 dt = zst6.create_tree(kindex, ("18/100", "4/10"), witness_level=WitnessType.ZONE)
 dt.print()
+diag_root_node = dt.anytree_node()
+UniqueDotExporter(diag_root_node).to_picture("zone_diag.png")
 print(">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>")
 
