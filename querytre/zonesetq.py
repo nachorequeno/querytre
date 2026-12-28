@@ -346,6 +346,191 @@ class zoneset(object):
 
         return ax
 
+    @classmethod
+    def plot_zones_alpha(self, zones=None, fig: Figure = None, color="black") -> Axes:
+        """
+        Plot zones, including degenerate zones (lines and points).
+        """
+
+        def get_values(zone) -> tuple[int, ...]:
+            return (
+                zone.bmin().value,
+                zone.bmax().value,
+                zone.emin().value,
+                zone.emax().value,
+                zone.dmin().value,
+                zone.dmax().value
+            )
+
+        def get_signs(zone) -> tuple[bool, ...]:
+            return (
+                zone.bmin().sign,
+                zone.bmax().sign,
+                zone.emin().sign,
+                zone.emax().sign,
+                zone.dmin().sign,
+                zone.dmax().sign
+            )
+
+        def draw_zone(
+            b: float, bp: float,
+            e: float, ep: float,
+            d: float, dp: float,
+            formatos: tuple[int, ...],
+            ax: Axes
+        ) -> None:
+
+            line_styles = {0: 'dashed', 1: 'solid'}
+            styles = [line_styles[fmt] for fmt in formatos]
+
+            # Six vertices of the zone
+            points = [
+                (b, e),
+                (b, b + dp),
+                (ep - dp, ep),
+                (bp, ep),
+                (bp, bp + d),
+                (e - d, e)
+            ]
+
+            # Remove consecutive duplicate vertices
+            vertices = []
+            for p in points:
+                if not vertices or p != vertices[-1]:
+                    vertices.append(p)
+
+            # Remove duplicated closing vertex
+            if len(vertices) > 1 and vertices[0] == vertices[-1]:
+                vertices.pop()
+
+            # Remove remaining duplicates
+            vertices = list(dict.fromkeys(vertices))
+
+            if not vertices:
+                return
+
+            # Single point
+            if len(vertices) == 1:
+                ax.plot(
+                    *vertices[0],
+                    marker='o',
+                    markersize=3,
+                    color=color,
+                    linestyle='None',
+                    zorder=5
+                )
+                return
+
+            # Calculate polygon area using the shoelace formula
+            area = abs(sum(
+                vertices[i][0] * vertices[(i + 1) % len(vertices)][1]
+                - vertices[(i + 1) % len(vertices)][0] * vertices[i][1]
+                for i in range(len(vertices))
+            )) / 2
+
+            scale = max(
+                1.0,
+                max(abs(c) for p in vertices for c in p)
+            )
+            tolerance = 1e-12 * scale**2
+
+            # Degenerate zone: line
+            if area <= tolerance:
+
+                p1, p2 = max(
+                    (
+                        (p1, p2)
+                        for i, p1 in enumerate(vertices)
+                        for p2 in vertices[i + 1:]
+                    ),
+                    key=lambda pair: (
+                        (pair[0][0] - pair[1][0])**2
+                        + (pair[0][1] - pair[1][1])**2
+                    )
+                )
+
+                ax.plot(
+                    [p1[0], p2[0]],
+                    [p1[1], p2[1]],
+                    color=color,
+                    linewidth=2.5,
+                    solid_capstyle='round',
+                    zorder=5
+                )
+                return
+
+            # Normal polygon
+            ax.fill(
+                [p[0] for p in vertices],
+                [p[1] for p in vertices],
+                color='grey',
+                alpha=0.3,
+                zorder=1
+            )
+
+            # Draw actual boundary segments
+            edges = [
+                ((b, e), (b, b + dp), styles[0]),
+                ((b, b + dp), (ep - dp, ep), styles[5]),
+                ((ep - dp, ep), (bp, ep), styles[3]),
+                ((bp, ep), (bp, bp + d), styles[1]),
+                ((bp, bp + d), (e - d, e), styles[4]),
+                ((e - d, e), (b, e), styles[2])
+            ]
+
+            for p1, p2, style in edges:
+                ax.plot(
+                    [p1[0], p2[0]],
+                    [p1[1], p2[1]],
+                    color=color,
+                    linestyle=style,
+                    linewidth=1.2,
+                    zorder=2
+                )
+
+        # Create or reuse figure
+        if fig is None:
+            fig = plt.figure()
+
+        if fig.axes:
+            ax = fig.axes[0]
+        else:
+            ax = fig.add_subplot(111)
+
+        if zones is None:
+            zones = list(self.container.get_as_python_float())
+        else:
+            zones = zones.get_as_python_float()
+
+        if not zones:
+            return ax
+
+        # Plot all zones
+        for zone in zones:
+            values = get_values(zone)
+            signs = tuple(int(s) for s in get_signs(zone))
+
+            draw_zone(*values, signs, ax)
+
+        # Autoscale based on plotted geometry
+        ax.relim()
+        ax.autoscale_view()
+
+        # Ensure non-singular limits
+        xmin, xmax = ax.get_xlim()
+        ymin, ymax = ax.get_ylim()
+
+        if xmin == xmax:
+            ax.set_xlim(xmin - 0.5, xmax + 0.5)
+
+        if ymin == ymax:
+            ax.set_ylim(ymin - 0.5, ymax + 0.5)
+
+        ax.set_aspect('equal', adjustable='datalim')
+
+        return ax
+
+
     def display(self):
         # Crear el gráfico y dibujar las zonas
         fig, ax = plt.subplots()
@@ -354,10 +539,30 @@ class zoneset(object):
         # Mostrar el gráfico
         plt.show()
 
+    @classmethod
+    def get_image_alpha(self, list_zoneset=None, colors=None):
+        if list_zoneset is None or colors is None:
+            return self.get_image()
+
+        fig, ax = plt.subplots()
+
+        for zoneset, color in zip(list_zoneset, colors):
+            self.plot_zones_alpha(zones=zoneset, fig=fig, color=color)
+
+        buf = io.BytesIO()
+        plt.savefig(buf, format='png')
+        buf.seek(0)
+
+        # Open the image using Pillow
+        image = Image.open(buf)
+
+        return image
+
+
     def get_image(self):
         # Crear el gráfico y dibujar las zonas
         fig, ax = plt.subplots()
-        self.plot_zones(fig)
+        self.plot_zones_alpha(fig)
 
         buf = io.BytesIO()
         plt.savefig(buf, format='png')

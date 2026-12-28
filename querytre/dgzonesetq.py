@@ -192,6 +192,22 @@ class diagtree(object):
 
         return implicant
 
+    def get_witnesses(self, subexpression: str):
+        """
+        subexpression: str
+        Get witnesses for a subexpression given in string notation
+        Use get_notation() to get the notation for an expression
+        """
+        witnesses = []
+        if(self.notation == subexpression):
+            witnesses.append(self.witness)
+
+        for child in self.children:
+            child_witnesses = child.get_witnesses(subexpression)
+            witnesses.extend(child_witnesses)
+
+        return witnesses
+
 
 class dgzonesetq(object):
     """Python wrapper for dgzone_set C++ class"""
