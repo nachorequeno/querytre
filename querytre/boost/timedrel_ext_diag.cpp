@@ -35,6 +35,8 @@ PYBIND11_MODULE(timedrel_ext_diag, m) {
         .def_static("infer_kleene_plus", &dgzone_set_type::infer_kleene_plus)
         .def_static("infer_kleene_plus_zone", &dgzone_set_type::infer_kleene_plus_zone)
         .def("child_zone_indices", &dgzone_set_type::child_zone_indices)
+        .def_static("zone_graph_children_binary", &dgzone_set_type::zone_graph_children_binary)
+        .def_static("zone_graph_children_unary", &dgzone_set_type::zone_graph_children_unary)
         .def("__str__", [](const dgzone_set_type &self) {
             std::ostringstream os;
             os << self;

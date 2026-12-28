@@ -188,6 +188,32 @@ public:
         return dgzone_set<T>(zvec_res, notation);
     }
     
+    static std::vector<timedrel::zone<T>> zone_graph_children_binary(dgzone_set<T> &dgres, int index,
+                dgzone_set<T> &dg1, dgzone_set<T> &dg2){
+        auto zres_ptr = dgres.get_indexed_zone_ptr_at_index(index);
+        auto zres = zres_ptr->get_myzone();
+        auto chids = zres_ptr->get_chids();
+        assertm((chids.size() == 2), "Binary operation needs to have exactly two children zones");
+        int chid1 = chids[0];
+        int chid2 = chids[1];
+
+        std::vector<timedrel::zone<T>> children;
+
+        if(chid1 >= 0){
+            auto z1_ptr = dg1.get_indexed_zone_ptr_at_index(chid1);
+            auto z1 = z1_ptr->get_myzone();
+            children.push_back(z1);
+        }
+
+        if(chid2 >= 0){
+            auto z2_ptr = dg2.get_indexed_zone_ptr_at_index(chid2);
+            auto z2 = z2_ptr->get_myzone();
+            children.push_back(z2);
+        }
+
+        return children;
+    }
+
     static std::vector<std::pair<std::string,std::string>> infer_concatenation(dgzone_set<T> &dgres, int index, 
                 dgzone_set<T> &dg1, dgzone_set<T> &dg2,
                 const std::pair<std::string, std::string> &time_interval_str,
@@ -238,6 +264,22 @@ public:
         return zone_witnesses_sequential_composition(zres, z1, z2, target);
     }
 
+    static std::vector<timedrel::zone<T>> zone_graph_children_unary(
+            dgzone_set<T> &dgres, int index, dgzone_set<T> &dg1){
+
+        auto zres_ptr = dgres.get_indexed_zone_ptr_at_index(index);
+        auto zres = zres_ptr->get_myzone();
+        auto chids = zres_ptr->get_chids();
+
+        std::vector<timedrel::zone<T>> ch_zone_list;
+        for(int i = 0; i < chids.size(); i++){
+            auto z1_ptr = dg1.get_indexed_zone_ptr_at_index(chids[i]);
+            auto z1 = z1_ptr->get_myzone();
+            ch_zone_list.push_back(z1);
+        }
+
+        return ch_zone_list;
+    }
 
     static std::vector<std::pair<std::string,std::string>> infer_kleene_plus(
             dgzone_set<T> &dgres, int index, dgzone_set<T> &dg1,

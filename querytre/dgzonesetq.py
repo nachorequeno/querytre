@@ -10,6 +10,24 @@ from fractions import Fraction
 from ppl import Variable, Constraint_System, C_Polyhedron
 
 from enum import Enum
+from dataclasses import dataclass, field
+
+@dataclass
+class ZoneConstraints:
+    vars: list[Any] = field(default_factory=list)
+    zone: Any = None
+    expr: str = ""
+
+@dataclass
+class PolytopeWitness:
+  num_vars: int
+  zone_constraints_list: list[ZoneConstraints] = field(default_factory=list)
+
+  def __str__(self) -> str:
+    szcl = [str(zc) for zc in self.zone_constraints_list]
+    szcl = "\n  ".join(szcl) if szcl else "None"
+    return f" num_vars:{self.num_vars} \n  {szcl}"
+
 
 class WitnessType(Enum):
     POINT = 1
@@ -103,7 +121,9 @@ class diagtree(object):
                 end   = round(float(Fraction(self.witness[1])), places)
             whole_node_label = notation + " <--> [" + str(begin) + "," + str(end) + "]"
         elif self.witness_level == WitnessType.ZONE:
-            whole_node_label = notation + "<--> " + str(self.witness);
+            whole_node_label = notation + "<--> " + str(self.witness)
+        elif self.witness_level == WitnessType.POLYTOPE:
+            whole_node_label = notation + "<--> " + str(self.witness)
 
         if parent is None:
             whole_node = Node(whole_node_label)
@@ -259,6 +279,137 @@ class dgzonesetq(object):
     def infer_concatenation_zone(self, index, dg1, dg2, target_zone):
         return ext.dgzone_set.infer_concatenation_zone(self.container, index, dg1.container, dg2.container, target_zone)
 
+    def infer_concatenation_polytope(self, index, dg1, dg2, target_polytope):
+        child_zones = ext.dgzone_set.zone_graph_children_binary(self.container, index, dg1.container, dg2.container)
+        child_zone1, child_zone2 = child_zones
+
+        child_constraints_list1 = list(target_polytope.zone_constraints_list)
+        child_constraints_list2 = list(target_polytope.zone_constraints_list)
+
+        child_num_vars = target_polytope.num_vars + 1
+
+        new_var = Variable(target_polytope.num_vars)
+        parent_var1, parent_var2 = target_polytope.zone_constraints_list[-1].vars
+
+        child_zone_constraints1 = ZoneConstraints(
+            vars=[parent_var1, new_var],
+            zone=child_zone1,
+            expr=dg1.notation
+        )
+        child_zone_constraints2 = ZoneConstraints(
+            vars=[new_var, parent_var2],
+            zone=child_zone2,
+            expr=dg2.notation
+        )
+        child_constraints_list1.extend([child_zone_constraints2, child_zone_constraints1])
+        child_constraints_list2.extend([child_zone_constraints1, child_zone_constraints2])
+
+        child_witness1 = PolytopeWitness(
+            num_vars=child_num_vars,
+            zone_constraints_list=child_constraints_list1
+        )
+        child_witness2 = PolytopeWitness(
+            num_vars=child_num_vars,
+            zone_constraints_list=child_constraints_list2
+        )
+
+        return [child_witness1, child_witness2]
+
+    def infer_intersection_polytope(self, index, dg1, dg2, target_polytope):
+        child_zones = ext.dgzone_set.zone_graph_children_binary(self.container, index, dg1.container, dg2.container)
+        child_zone1, child_zone2 = child_zones
+
+        child_constraints_list1 = list(target_polytope.zone_constraints_list)
+        child_constraints_list2 = list(target_polytope.zone_constraints_list)
+
+        child_num_vars = target_polytope.num_vars
+
+        parent_var1, parent_var2 = target_polytope.zone_constraints_list[-1].vars
+
+        child_zone_constraints1 = ZoneConstraints(
+            vars=[parent_var1, parent_var2],
+            zone=child_zone1,
+            expr=dg1.notation
+        )
+        child_zone_constraints2 = ZoneConstraints(
+            vars=[parent_var1, parent_var2],
+            zone=child_zone2,
+            expr=dg2.notation
+        )
+        child_constraints_list1.extend([child_zone_constraints2, child_zone_constraints1])
+        child_constraints_list2.extend([child_zone_constraints1, child_zone_constraints2])
+
+        child_witness1 = PolytopeWitness(
+            num_vars=child_num_vars,
+            zone_constraints_list=child_constraints_list1
+        )
+        child_witness2 = PolytopeWitness(
+            num_vars=child_num_vars,
+            zone_constraints_list=child_constraints_list2
+        )
+
+        return [child_witness1, child_witness2]
+
+    def infer_union_polytope(self, index, dg1, dg2, target_polytope):
+        child_zones = ext.dgzone_set.zone_graph_children_binary(self.container, index, dg1.container, dg2.container)
+        child_zone_indices = self.child_zone_indices(index)
+
+        assert len(child_zones) == 1
+        assert len(child_zone_indices) == 2
+
+        child_constraints_list = list(target_polytope.zone_constraints_list)
+
+        child_num_vars = target_polytope.num_vars
+
+        parent_var1, parent_var2 = target_polytope.zone_constraints_list[-1].vars
+
+        if(child_zone_indices[0] >= 0):
+            child_zone_constraints = ZoneConstraints(
+                vars=[parent_var1, parent_var2],
+                zone=child_zones[0],
+                expr=dg1.notation
+            )
+        else:
+            child_zone_constraints = ZoneConstraints(
+                vars=[parent_var1, parent_var2],
+                zone=child_zones[0],
+                expr=dg2.notation
+            )
+        child_constraints_list.append(child_zone_constraints)
+
+        child_witness = PolytopeWitness(
+            num_vars=child_num_vars,
+            zone_constraints_list=child_constraints_list
+        )
+
+        return [child_witness, child_witness]
+
+    def infer_duration_restriction_polytope(self, index, dg1, target_polytope):
+        child_zones = ext.dgzone_set.zone_graph_children_unary(self.container, index, dg1.container)
+
+        assert len(child_zones) == 1
+
+        parent_num_vars = target_polytope.num_vars
+        parent_var1, parent_var2 = target_polytope.zone_constraints_list[-1].vars
+
+        child_num_vars = target_polytope.num_vars
+        child_constraints_list = list(target_polytope.zone_constraints_list)
+
+        child_zone = child_zones[0]
+        child_zone_constraints = ZoneConstraints(
+            vars=[parent_var1, parent_var2],
+            zone=child_zone,
+            expr=dg1.notation
+        )
+        child_constraints_list.append(child_zone_constraints)
+
+        child_witness = PolytopeWitness(
+            num_vars=child_num_vars,
+            zone_constraints_list=child_constraints_list
+        )
+
+        return [child_witness]
+
     def infer_kleene_plus(self, index, dg1, time_interval, random=False):
         """Infer Kleene plus for a dgzone_set."""
         return ext.dgzone_set.infer_kleene_plus(self.container, index, dg1.container, time_interval, random)
@@ -266,6 +417,40 @@ class dgzonesetq(object):
     def infer_kleene_plus_zone(self, index, dg1, target_zone):
         """Infer Kleene plus for a dgzone_set."""
         return ext.dgzone_set.infer_kleene_plus_zone(self.container, index, dg1.container, target_zone)
+
+    def infer_kleene_plus_polytope(self, index, dg1, target_polytope):
+        child_zones = ext.dgzone_set.zone_graph_children_unary(self.container, index, dg1.container)
+
+        parent_num_vars = target_polytope.num_vars
+        parent_var1, parent_var2 = target_polytope.zone_constraints_list[-1].vars
+
+        cut_variables = [Variable(parent_num_vars + i) for i in range(0, len(child_zones) - 1)]
+        boundary_variables = [parent_var1] + cut_variables + [parent_var2]
+
+        child_num_vars = target_polytope.num_vars + len(cut_variables)
+        parent_constraints_list = target_polytope.zone_constraints_list
+        child_constraints_list = []
+
+        for i in range(0, len(child_zones)):
+            child_zone = child_zones[i]
+            child_zone_constraints = ZoneConstraints(
+                vars=boundary_variables[i:i+2],
+                zone=child_zone,
+                expr=dg1.notation
+            )
+            child_constraints_list.append(child_zone_constraints)
+
+        child_witnesses = []
+        for i in range(0, len(child_zones)):
+            ccl = list(child_constraints_list)
+            ccl[i], ccl[-1] = ccl[-1], ccl[i]
+            child_witness = PolytopeWitness(
+                num_vars=child_num_vars,
+                zone_constraints_list=(parent_constraints_list + ccl)
+            )
+            child_witnesses.append(child_witness)
+
+        return child_witnesses
 
     def child_zone_indices(self, index):
         return self.container.child_zone_indices(index)
@@ -280,10 +465,37 @@ class dgzonesetq(object):
                 [begin, end, begin, end, duration, duration],
                 [True, True, True, True, True, True])
             target = target_zone
+        elif target_type == TargetType.POINT and witness_level == WitnessType.POLYTOPE:
+            begin = target[0]
+            end = target[1]
+            duration = Fraction(end) - Fraction(begin)
+            duration = str(duration)
+            target_zone = extrat.make_rational_zone(
+                [begin, end, begin, end, duration, duration],
+                [True, True, True, True, True, True])
+            zone_constraints = ZoneConstraints(
+                vars=[Variable(0), Variable(1)],
+                zone=target_zone,
+                expr=self.notation
+            )
+            target = PolytopeWitness(
+                num_vars=2,
+                zone_constraints_list = list([zone_constraints])
+            )
 
         if self.op_type == "and":
+            assert len(self.children) == 2
+            child1 = self.children[0]
+            child2 = self.children[1]
+            if witness_level == WitnessType.POLYTOPE:
+                return self.infer_intersection_polytope(index, child1, child2, target)
             return [target, target]
         elif self.op_type == "or":
+            assert len(self.children) == 2
+            child1 = self.children[0]
+            child2 = self.children[1]
+            if witness_level == WitnessType.POLYTOPE:
+                return self.infer_union_polytope(index, child1, child2, target)
             return [target, target]
         elif self.op_type == "concat":
             assert len(self.children) == 2
@@ -291,6 +503,8 @@ class dgzonesetq(object):
             child2 = self.children[1]
             if witness_level == WitnessType.ZONE:
                 return list(self.infer_concatenation_zone(index, child1, child2, target))
+            elif witness_level == WitnessType.POLYTOPE:
+                return self.infer_concatenation_polytope(index, child1, child2, target)
             else:
                 return self.infer_concatenation(index, child1, child2, target, random=random)
         elif self.op_type == "kplus":
@@ -298,9 +512,15 @@ class dgzonesetq(object):
             child = self.children[0]
             if witness_level == WitnessType.ZONE:
                 return self.infer_kleene_plus_zone(index, child, target)
+            elif witness_level == WitnessType.POLYTOPE:
+                return self.infer_kleene_plus_polytope(index, child, target)
             else:
                 return self.infer_kleene_plus(index, child, target, random=random)
         elif self.op_type == "durarest":
+            assert len(self.children) == 1
+            child = self.children[0]
+            if witness_level == WitnessType.POLYTOPE:
+                return self.infer_duration_restriction_polytope(index, child, target)
             return [target]
         elif self.op_type == "atomic":
             return []
@@ -315,6 +535,8 @@ class dgzonesetq(object):
 
         if witness_level == WitnessType.ZONE:
             target_type = TargetType.ZONE
+        elif witness_level == WitnessType.POLYTOPE:
+            target_type = TargetType.POLYTOPE
 
         if self.op_type == "kplus":
             for czindex, ctarget in zip(child_zindices, child_targets):
@@ -326,7 +548,6 @@ class dgzonesetq(object):
                     child_tree = child.create_tree(czindex, ctarget, random=random, target_type=target_type, witness_level=witness_level)
                     diag_children.append(child_tree)
 
-        # TODO: Add op type for factorization
         return diagtree(self.op_type, target, notation, diag_children, witness_level=witness_level)
 
     # [TODO]? Can this function be written over the diagtree?
