@@ -10,6 +10,53 @@
 
 namespace py = pybind11;
 
+/**
+ * Type-casting: fraction <> mpq_class, Python <> C++
+ **/
+
+namespace pybind11 {
+namespace detail {
+
+template <>
+struct type_caster<mpq_class> {
+public:
+    PYBIND11_TYPE_CASTER(mpq_class, const_name("fractions.Fraction"));
+
+    bool load(handle src, bool) {
+        // Accept Python fractions.Fraction
+        if (!py::isinstance(src, py::module_::import("fractions").attr("Fraction"))) {
+            return false;
+        }
+
+        py::object numerator = src.attr("numerator");
+        py::object denominator = src.attr("denominator");
+
+        value = mpq_class(
+            numerator.cast<long>(),
+            denominator.cast<unsigned long>()
+        );
+
+        return true;
+    }
+
+    static handle cast(
+        const mpq_class &src,
+        return_value_policy,
+        handle
+    ) {
+        py::object fraction = py::module_::import("fractions").attr("Fraction");
+
+        std::string str = src.get_num().get_str() + "/" +
+                      src.get_den().get_str();
+
+        return fraction(py::str(str)).release();
+    }
+};
+
+} // namespace detail
+} // namespace pybind11
+
+
 using T = mpq_class;
 
 PYBIND11_MODULE(timedrel_ext_rational, m) {

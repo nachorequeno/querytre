@@ -208,6 +208,62 @@ class diagtree(object):
 
         return witnesses
 
+    def get_all_witness_zone_constraints(self):
+        all_witness_zone_constraints = []
+        if self.witness_level == WitnessType.POLYTOPE:
+            all_witness_zone_constraints.append(self.witness.zone_constraints_list[-1])
+
+            for child in self.children:
+                child_all_witness_zone_constraints = child.get_all_witness_zone_constraints()
+                all_witness_zone_constraints.extend(child_all_witness_zone_constraints)
+
+            return all_witness_zone_constraints
+        else:
+            return []
+
+
+    def get_all_witness_zone(self):
+        # Helper function to add constraints from a zone
+        def add_constraints_from_zone(cs, variables, zone):
+            t, tp = variables
+
+            bmin = zone.bmin()
+            bmax = zone.bmax()
+            emin = zone.emin()
+            emax = zone.emax()
+            dmin = zone.dmin()
+            dmax = zone.dmax()
+
+            bounds = [bmin, bmax, emin, emax, dmin, dmax]
+            lin_exprs = [t, t, tp, tp, tp-t, tp-t]
+            is_maxs = [False, True, False, True, False, True]
+
+            for bound, lin_expr, is_max in zip(bounds, lin_exprs, is_maxs):
+                num = bound.value.numerator
+                den = bound.value.denominator
+                if is_max:
+                    if bound.sign:
+                        cs.insert(lin_expr*den<=num)
+                    else:
+                        cs.insert(lin_expr*den<num)
+                else:
+                    if bound.sign:
+                        cs.insert(lin_expr*den>=num)
+                    else:
+                        cs.insert(lin_expr*den>num)
+
+
+        cs = Constraint_System()
+
+        awzc = self.get_all_witness_zone_constraints()
+
+        for constraint in awzc:
+            add_constraints_from_zone(cs, constraint.vars, constraint.zone)
+
+        return cs
+
+
+
 
 class dgzonesetq(object):
     """Python wrapper for dgzone_set C++ class"""
@@ -545,14 +601,39 @@ class dgzonesetq(object):
         notation = self.notation
         diag_children = []
 
-        child_targets = self.infer(index, target, random=random, target_type=target_type, witness_level=witness_level)
+        # Type cast target to the suit the required witness level
+        if target_type == TargetType.POINT and witness_level == WitnessType.ZONE:
+            begin = target[0]
+            end = target[1]
+            duration = Fraction(end) - Fraction(begin)
+            duration = str(duration)
+            target_zone = extrat.make_rational_zone(
+                [begin, end, begin, end, duration, duration],
+                [True, True, True, True, True, True])
+            target = target_zone
+            target_type = TargetType.ZONE
+        elif target_type == TargetType.POINT and witness_level == WitnessType.POLYTOPE:
+            begin = target[0]
+            end = target[1]
+            duration = Fraction(end) - Fraction(begin)
+            duration = str(duration)
+            target_zone = extrat.make_rational_zone(
+                [begin, end, begin, end, duration, duration],
+                [True, True, True, True, True, True])
+            zone_constraints = ZoneConstraints(
+                vars=[Variable(0), Variable(1)],
+                zone=target_zone,
+                expr=self.notation
+            )
+            target = PolytopeWitness(
+                num_vars=2,
+                zone_constraints_list = list([zone_constraints])
+            )
+            target_type = TargetType.POLYTOPE
+
+        child_targets = self.infer(index, target, target_type=target_type, random=random, witness_level=witness_level)
         child_zindices = self.child_zone_indices(index)
         assert len(child_targets) == len(child_zindices)
-
-        if witness_level == WitnessType.ZONE:
-            target_type = TargetType.ZONE
-        elif witness_level == WitnessType.POLYTOPE:
-            target_type = TargetType.POLYTOPE
 
         if self.op_type == "kplus":
             for czindex, ctarget in zip(child_zindices, child_targets):

@@ -4,6 +4,8 @@ from querytre import zonesetq
 from querytre import dgzonesetq
 from querytre.dgzonesetq import WitnessType
 
+from ppl import Constraint_System
+
 zq = zonesetq.from_periods([("2/3","3/4")])
 print(zq)
 print("-----------------------------------------------")
@@ -76,6 +78,19 @@ print(zst6)
 print("===============================================")
 dt = zst6.create_tree(kindex, ("18/100", "4/10"), witness_level=WitnessType.POLYTOPE)
 dt.print()
+
+awzc = dt.get_all_witness_zone_constraints()
+
+print("*******************************")
+print(awzc)
+print("*******************************")
+
+awz = dt.get_all_witness_zone()
+
+print("*******************************")
+print(awz)
+print("*******************************")
+
 diag_root_node = dt.anytree_node()
 UniqueDotExporter(diag_root_node).to_picture("poly_diag.png")
 print(">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>")
