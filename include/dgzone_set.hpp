@@ -97,11 +97,11 @@ public:
         return dgzone_set<T>(zvec_res, notation);
     }
 
-    static dgzone_set<T> kleene_plus(const dgzone_set<T> &dgzs1, bool filter = true){
+    static dgzone_set<T> kleene_plus(const dgzone_set<T> &dgzs1, bool filter = true, int min_iter = 0){
         auto notation = "("+dgzs1.get_notation() + symbols.at(op_type::kplus)+")";
         auto zvec1 = replicate(dgzs1.get_zvec());
 
-        auto zvec_kleene_plus = gen_transitive_closure(zvec1, filter);
+        auto zvec_kleene_plus = gen_transitive_closure(zvec1, filter, min_iter);
 
         auto zvec_res = convert_to_indexed_zone(zvec_kleene_plus);
 

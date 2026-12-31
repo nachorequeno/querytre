@@ -348,9 +348,9 @@ class dgzonesetq(object):
         """Perform concatenation of two dgzone_sets."""
         return ext.dgzone_set.concatenation(self.container, other.container, self._filtering_enabled)
 
-    def kleene_plus(self):
+    def kleene_plus(self, min_iter = 0):
         """Perform Kleene plus operation on the dgzone_set."""
-        kplus_container = ext.dgzone_set.kleene_plus(self.container, self._filtering_enabled)
+        kplus_container = ext.dgzone_set.kleene_plus(self.container, self._filtering_enabled, min_iter)
         return dgzonesetq(kplus_container, children=[self], op_type="kplus")
 
     def duration_restriction(self, dmin, dmax, timing_parameters=None):

@@ -440,7 +440,8 @@ static std::vector<std::shared_ptr<gen_zone>> gen_union(const std::vector<std::s
 
 }
 
-static std::vector<std::shared_ptr<gen_zone>> gen_transitive_closure(const std::vector<std::shared_ptr<gen_zone>> &zs, bool filter = true){
+static std::vector<std::shared_ptr<gen_zone>> gen_transitive_closure(const std::vector<std::shared_ptr<gen_zone>> &zs, bool filter = true,
+        int min_iter = 0){
     std::vector<std::shared_ptr<gen_zone>> result;
 
     std::vector<std::shared_ptr<gen_zone>> zplus = zs;
@@ -449,13 +450,17 @@ static std::vector<std::shared_ptr<gen_zone>> gen_transitive_closure(const std::
     std::vector<std::shared_ptr<gen_zone>> znext;
 
     znext = gen_concatenation(zlast, zs, filter);
-    while(not gen_includes(zplus, znext)){
+
+    int i = 0;
+    while((i < min_iter) or (not gen_includes(zplus, znext))){
         // std::cout << znext << zplus << includes(zplus, znext) << std::endl;
         zlast = znext;
         zplus = gen_union(zplus, znext, filter);
         znext.clear();
 
         znext = gen_concatenation(zlast, zs, filter);
+
+        i++;
     }
     return zplus;
 }
