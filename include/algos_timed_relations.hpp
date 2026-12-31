@@ -104,7 +104,7 @@ static bool gen_includes(const std::vector<std::shared_ptr<gen_zone>> &zs1, cons
 
 
 static std::vector<std::shared_ptr<gen_zone>> gen_intersection(const std::vector<std::shared_ptr<gen_zone>> &zs1,
-    const std::vector<std::shared_ptr<gen_zone>> &zs2){
+    const std::vector<std::shared_ptr<gen_zone>> &zs2, bool filter = true){
 
     std::vector<std::shared_ptr<gen_zone>> result;
 
@@ -131,10 +131,10 @@ static std::vector<std::shared_ptr<gen_zone>> gen_intersection(const std::vector
 
                 if( kid->is_nonempty() and 
                     !std::any_of(act_r.begin(), act_r.end(), 
-                        [&kid](std::shared_ptr<gen_zone> &zr){return zr->includes(kid);} ))
+                        [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and zr->includes(kid);} ))
                 {
                     act_r.erase( std::remove_if(act_r.begin(), act_r.end(), 
-                        [&kid](std::shared_ptr<gen_zone> &zr){return kid->includes(zr);}), act_r.end());
+                        [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and kid->includes(zr);}), act_r.end());
                     act_r.push_back(kid);
 
                     act_r_temp.clear();
@@ -165,10 +165,10 @@ static std::vector<std::shared_ptr<gen_zone>> gen_intersection(const std::vector
 
                 if( kid->is_nonempty() and 
                     !std::any_of(act_r.begin(), act_r.end(), 
-                        [&kid](std::shared_ptr<gen_zone> &zr){return zr->includes(kid);}))
+                        [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and zr->includes(kid);}))
                 {
                     act_r.erase( std::remove_if(act_r.begin(), act_r.end(), 
-                        [&kid](std::shared_ptr<gen_zone> &zr){return kid->includes(zr);}), act_r.end());
+                        [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and kid->includes(zr);}), act_r.end());
                     act_r.push_back(kid);
 
                     act_r_temp.clear();
@@ -198,10 +198,10 @@ static std::vector<std::shared_ptr<gen_zone>> gen_intersection(const std::vector
 
             if( kid->is_nonempty() and 
                 !std::any_of(act_r.begin(), act_r.end(), 
-                    [&kid](std::shared_ptr<gen_zone> &zr){return zr->includes(kid);}))
+                    [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and zr->includes(kid);}))
             {
                 act_r.erase( std::remove_if(act_r.begin(), act_r.end(), 
-                    [&kid](std::shared_ptr<gen_zone> &zr){return kid->includes(zr);}), act_r.end());
+                    [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and kid->includes(zr);}), act_r.end());
                 act_r.push_back(kid);
 
                 act_r_temp.clear();
@@ -233,10 +233,10 @@ static std::vector<std::shared_ptr<gen_zone>> gen_intersection(const std::vector
 
             if( kid->is_nonempty() and 
                 !std::any_of(act_r.begin(), act_r.end(), 
-                    [&kid](std::shared_ptr<gen_zone> &zr){return zr->includes(kid);}))
+                    [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and zr->includes(kid);}))
             {
                 act_r.erase( std::remove_if(act_r.begin(), act_r.end(), 
-                    [&kid](std::shared_ptr<gen_zone> &zr){return kid->includes(zr);}), act_r.end());
+                    [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and kid->includes(zr);}), act_r.end());
                 act_r.push_back(kid);
 
                 act_r_temp.clear();
@@ -263,7 +263,7 @@ static std::vector<std::shared_ptr<gen_zone>> gen_intersection(const std::vector
 
 
 static std::vector<std::shared_ptr<gen_zone>> gen_concatenation(const std::vector<std::shared_ptr<gen_zone>> &_zs1, 
-    const std::vector<std::shared_ptr<gen_zone>> &zs2){
+    const std::vector<std::shared_ptr<gen_zone>> &zs2, bool filter = true){
 
     std::vector<std::shared_ptr<gen_zone>> result;
 
@@ -295,10 +295,10 @@ static std::vector<std::shared_ptr<gen_zone>> gen_concatenation(const std::vecto
 
                 if( kid->is_nonempty() and 
                     !std::any_of(act_r.begin(), act_r.end(), 
-                        [&kid](std::shared_ptr<gen_zone> &zr){return zr->includes(kid);}))
+                        [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and zr->includes(kid);}))
                 {
                     act_r.erase( std::remove_if(act_r.begin(), act_r.end(), 
-                        [&kid](std::shared_ptr<gen_zone> &zr){return kid->includes(zr);}), act_r.end());
+                        [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and kid->includes(zr);}), act_r.end());
                     act_r.push_back(kid);
 
                     act_r_temp.clear();
@@ -329,10 +329,10 @@ static std::vector<std::shared_ptr<gen_zone>> gen_concatenation(const std::vecto
 
                 if( kid->is_nonempty() and 
                     !std::any_of(act_r.begin(), act_r.end(), 
-                        [&kid](std::shared_ptr<gen_zone> &zr){return zr->includes(kid);}))
+                        [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and zr->includes(kid);}))
                 {
                     act_r.erase( std::remove_if(act_r.begin(), act_r.end(), 
-                        [&kid](std::shared_ptr<gen_zone> &zr){return kid->includes(zr);}), act_r.end());
+                        [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and kid->includes(zr);}), act_r.end());
                     act_r.push_back(kid);
 
                     act_r_temp.clear();
@@ -362,10 +362,10 @@ static std::vector<std::shared_ptr<gen_zone>> gen_concatenation(const std::vecto
 
             if( kid->is_nonempty() and 
                 !std::any_of(act_r.begin(), act_r.end(), 
-                    [&kid](std::shared_ptr<gen_zone> &zr){return zr->includes(kid);}))
+                    [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and zr->includes(kid);}))
             {
                 act_r.erase( std::remove_if(act_r.begin(), act_r.end(), 
-                    [&kid](std::shared_ptr<gen_zone> &zr){return kid->includes(zr);}), act_r.end());
+                    [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and kid->includes(zr);}), act_r.end());
                 act_r.push_back(kid);
 
                 act_r_temp.clear();
@@ -393,10 +393,10 @@ static std::vector<std::shared_ptr<gen_zone>> gen_concatenation(const std::vecto
 
             if( kid->is_nonempty() and 
                 !std::any_of(act_r.begin(), act_r.end(), 
-                    [&kid](std::shared_ptr<gen_zone> &zr){return zr->includes(kid);}))
+                    [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and zr->includes(kid);}))
             {
                 act_r.erase( std::remove_if(act_r.begin(), act_r.end(), 
-                    [&kid](std::shared_ptr<gen_zone> &zr){return kid->includes(zr);}), act_r.end());
+                    [&kid, &filter](std::shared_ptr<gen_zone> &zr){return filter and kid->includes(zr);}), act_r.end());
                 act_r.push_back(kid);
 
                 act_r_temp.clear();
@@ -426,16 +426,21 @@ static std::vector<std::shared_ptr<gen_zone>> gen_concatenation(const std::vecto
 // Might be correct if used in transitive closure
 
 static std::vector<std::shared_ptr<gen_zone>> gen_union(const std::vector<std::shared_ptr<gen_zone>> &zs1, 
-    const std::vector<std::shared_ptr<gen_zone>> &zs2){
+    const std::vector<std::shared_ptr<gen_zone>> &zs2, bool filter = true){
     std::vector<std::shared_ptr<gen_zone>> result;
 
     result.insert( result.end(), zs1.cbegin(), zs1.cend());
     result.insert( result.end(), zs2.cbegin(), zs2.cend());
 
-    return gen_filter(result);
+    if(filter){
+        return gen_filter(result);
+    }else{
+        return result;
+    }
+
 }
 
-static std::vector<std::shared_ptr<gen_zone>> gen_transitive_closure(const std::vector<std::shared_ptr<gen_zone>> &zs){
+static std::vector<std::shared_ptr<gen_zone>> gen_transitive_closure(const std::vector<std::shared_ptr<gen_zone>> &zs, bool filter = true){
     std::vector<std::shared_ptr<gen_zone>> result;
 
     std::vector<std::shared_ptr<gen_zone>> zplus = zs;
@@ -443,14 +448,14 @@ static std::vector<std::shared_ptr<gen_zone>> gen_transitive_closure(const std::
 
     std::vector<std::shared_ptr<gen_zone>> znext;
 
-    znext = gen_concatenation(zlast, zs);
+    znext = gen_concatenation(zlast, zs, filter);
     while(not gen_includes(zplus, znext)){
         // std::cout << znext << zplus << includes(zplus, znext) << std::endl;
         zlast = znext;
-        zplus = gen_union(zplus, znext);
+        zplus = gen_union(zplus, znext, filter);
         znext.clear();
 
-        znext = gen_concatenation(zlast, zs);
+        znext = gen_concatenation(zlast, zs, filter);
     }
     return zplus;
 }

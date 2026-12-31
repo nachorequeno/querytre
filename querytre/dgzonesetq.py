@@ -268,6 +268,20 @@ class diagtree(object):
 class dgzonesetq(object):
     """Python wrapper for dgzone_set C++ class"""
 
+    # To enable and disable filtering
+    _filtering_enabled: bool = True
+
+    @classmethod
+    def set_filtering(cls, enabled: bool) -> None:
+        if not isinstance(enabled, bool):
+            raise TypeError("enabled must be a boolean")
+        cls._filtering_enabled = enabled
+
+    @classmethod
+    def is_filtering_enabled(cls) -> bool:
+        return cls._filtering_enabled
+
+
     def __init__(self, zsq, notation="", children=None, op_type="atomic", timing_parameters=None):
         """Initialize the dgzone_set object.
 
@@ -323,20 +337,20 @@ class dgzonesetq(object):
 
     def intersection(self, other):
         """Compute the intersection of two dgzone_sets."""
-        return ext.dgzone_set.intersection(self.container, other.container)
+        return ext.dgzone_set.intersection(self.container, other.container, self._filtering_enabled)
 
     def union(self, other):
         """Compute the union of two dgzone_sets."""
-        return ext.dgzone_set.set_union(self.container, other.container)
+        return ext.dgzone_set.set_union(self.container, other.container, self._filtering_enabled)
 
     # TODO return a dgzonesetq rather than the dgzone_set
     def concatenation(self, other):
         """Perform concatenation of two dgzone_sets."""
-        return ext.dgzone_set.concatenation(self.container, other.container)
+        return ext.dgzone_set.concatenation(self.container, other.container, self._filtering_enabled)
 
     def kleene_plus(self):
         """Perform Kleene plus operation on the dgzone_set."""
-        kplus_container = ext.dgzone_set.kleene_plus(self.container)
+        kplus_container = ext.dgzone_set.kleene_plus(self.container, self._filtering_enabled)
         return dgzonesetq(kplus_container, children=[self], op_type="kplus")
 
     def duration_restriction(self, dmin, dmax, timing_parameters=None):

@@ -84,30 +84,32 @@ public:
         return zvec_res;
     }
 
-    static dgzone_set<T> concatenation(const dgzone_set<T> &dgzs1, const dgzone_set<T> &dgzs2){
+    static dgzone_set<T> concatenation(const dgzone_set<T> &dgzs1, const dgzone_set<T> &dgzs2,
+            bool filter = true){
         auto notation = "("+dgzs1.get_notation() + symbols.at(op_type::concat) + dgzs2.get_notation()+")";
         auto zvec1 = replicate(dgzs1.get_zvec());
         auto zvec2 = replicate(dgzs2.get_zvec());
 
-        auto zvec_concat = gen_concatenation(zvec1, zvec2);
+        auto zvec_concat = gen_concatenation(zvec1, zvec2, filter);
 
         auto zvec_res = convert_to_indexed_zone(zvec_concat);
 
         return dgzone_set<T>(zvec_res, notation);
     }
 
-    static dgzone_set<T> kleene_plus(const dgzone_set<T> &dgzs1){
+    static dgzone_set<T> kleene_plus(const dgzone_set<T> &dgzs1, bool filter = true){
         auto notation = "("+dgzs1.get_notation() + symbols.at(op_type::kplus)+")";
         auto zvec1 = replicate(dgzs1.get_zvec());
 
-        auto zvec_kleene_plus = gen_transitive_closure(zvec1);
+        auto zvec_kleene_plus = gen_transitive_closure(zvec1, filter);
 
         auto zvec_res = convert_to_indexed_zone(zvec_kleene_plus);
 
         return dgzone_set<T>(zvec_res, notation);
     }
 
-    static dgzone_set<T> intersection(const dgzone_set<T> &dgzs1, const dgzone_set<T> &dgzs2){
+    static dgzone_set<T> intersection(const dgzone_set<T> &dgzs1, const dgzone_set<T> &dgzs2,
+            bool filter = true){
         auto notation = "("+dgzs1.get_notation() + symbols.at(op_type::sinter) + dgzs2.get_notation()+")";
         std::vector<std::shared_ptr<gen_zone>> zvec1, zvec2;
         for(auto z : dgzs1.get_zvec()){
@@ -117,14 +119,15 @@ public:
             zvec2.push_back(std::dynamic_pointer_cast<gen_zone>(z));
         }
 
-        auto zvec_inter = gen_intersection(zvec1, zvec2);
+        auto zvec_inter = gen_intersection(zvec1, zvec2, filter);
 
         auto zvec_res = convert_to_indexed_zone(zvec_inter);
 
         return dgzone_set<T>(zvec_res, notation);
     }
 
-    static dgzone_set<T> set_union(const dgzone_set<T> &dgzs1, const dgzone_set<T> &dgzs2){
+    static dgzone_set<T> set_union(const dgzone_set<T> &dgzs1, const dgzone_set<T> &dgzs2,
+            bool filter = true){
         auto notation = "("+dgzs1.get_notation() + symbols.at(op_type::sunion) + dgzs2.get_notation()+")";
         std::vector<std::shared_ptr<gen_zone>> zvec1, zvec2;
         for(auto z : dgzs1.get_zvec()){
@@ -151,7 +154,12 @@ public:
             zvec_union.push_back(clone_ptr);
         }
 
-        auto zvec_filtered = gen_filter(zvec_union);
+        std::vector<std::shared_ptr<gen_zone>> zvec_filtered;
+        if(filter){
+            zvec_filtered = gen_filter(zvec_union);
+        }else{
+            zvec_filtered = zvec_union;
+        }
 
         auto zvec_res = convert_to_indexed_zone(zvec_filtered);
 
